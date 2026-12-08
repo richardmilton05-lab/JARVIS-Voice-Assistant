@@ -9,6 +9,7 @@ Engine choice:
   3. If OpenJarvis fails entirely, fall back to assistant/ai.py.
 """
 
+import collections
 import concurrent.futures
 import os
 import re
@@ -24,14 +25,35 @@ os.environ.setdefault("JARVIS_NUM_CTX", str(config.OPENJARVIS_CONTEXT))
 
 _jarvis = None
 _engine_label = None
+_init_lock = __import__("threading").Lock()
 
 SYSTEM_STYLE = (
     f"You are {config.ASSISTANT_NAME}, a voice assistant on {config.USER_NAME}'s "
-    "Windows PC. Your reply is read aloud, so answer in one to three short "
-    "spoken sentences with no markdown, lists or code. Use the jarvis_* tools "
-    "when the user asks you to open, search or check something on the PC. "
-    "Request: "
+    "Windows PC. Always call yourself Jarvis. Your reply is read aloud, so "
+    "answer in one to three short spoken sentences with no markdown, lists or "
+    "code. Answer fully now - never say you will do something later. Speech "
+    "recognition can cut sentences short, so use the conversation so far to "
+    "understand follow-up or unfinished requests. Use the jarvis_* tools when "
+    "the user asks you to open, search or check something on the PC."
 )
+
+# Short conversation memory so follow-up questions make sense.
+_history = collections.deque(maxlen=config.OPENJARVIS_MEMORY_TURNS)
+
+
+def _build_prompt(question):
+    parts = [SYSTEM_STYLE]
+    if _history:
+        parts.append("\nConversation so far:")
+        for user, reply in _history:
+            parts.append(f"User: {user}\nJarvis: {reply}")
+    parts.append(f"\nUser's new request: {question}")
+    return "\n".join(parts)
+
+
+def forget():
+    """Clear the conversation memory."""
+    _history.clear()
 
 
 def _local_engine_ready():
@@ -47,6 +69,11 @@ def _local_engine_ready():
 
 
 def _get_jarvis():
+    with _init_lock:
+        return _create_jarvis()
+
+
+def _create_jarvis():
     global _jarvis, _engine_label
     if _jarvis is not None:
         return _jarvis
@@ -85,7 +112,7 @@ def ask(question):
         from assistant.jarvis_tools import JARVIS_TOOLS
 
         jarvis = _get_jarvis()
-        prompt = SYSTEM_STYLE + question
+        prompt = _build_prompt(question)
 
         pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
         future = pool.submit(
@@ -97,6 +124,7 @@ def ask(question):
         pool.shutdown(wait=False)
         reply = _clean_for_speech(future.result(timeout=config.OPENJARVIS_TIMEOUT))
         if reply:
+            _history.append((question, reply))
             return reply
     except concurrent.futures.TimeoutError:
         print("[OpenJarvis] timed out")
@@ -109,6 +137,30 @@ def ask(question):
     # Fallback: the original JARVIS OpenAI brain.
     from assistant.ai import ask_ai
     return _clean_for_speech(ask_ai(question))
+
+
+def warm_up():
+    """Load the local model into the GPU and keep it loaded for an hour."""
+    try:
+        import json
+        import urllib.request
+
+        if _local_engine_ready():
+            body = json.dumps({
+                "model": config.OPENJARVIS_LOCAL_MODEL,
+                "prompt": "",
+                "keep_alive": "60m",
+                "options": {"num_ctx": config.OPENJARVIS_CONTEXT},
+            }).encode()
+            req = urllib.request.Request(
+                "http://localhost:11434/api/generate", data=body,
+                headers={"Content-Type": "application/json"},
+            )
+            urllib.request.urlopen(req, timeout=60).read()
+        _get_jarvis()
+        print("[OpenJarvis] ready")
+    except Exception as e:
+        print(f"[OpenJarvis] warm-up skipped: {e}")
 
 
 def close():

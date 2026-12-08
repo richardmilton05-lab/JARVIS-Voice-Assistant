@@ -12,7 +12,7 @@ recognizer = sr.Recognizer()
 recognizer.energy_threshold = 300
 recognizer.dynamic_energy_threshold = True
 
-recognizer.pause_threshold = 0.8
+recognizer.pause_threshold = 1.3
 recognizer.phrase_threshold = 0.3
 recognizer.non_speaking_duration = 0.5
 

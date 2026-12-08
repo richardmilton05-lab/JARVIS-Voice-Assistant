@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 
 from assistant.speech import speak
@@ -65,11 +66,27 @@ def ask_openjarvis(command):
 
         return True
 
+    import random
+    from concurrent.futures import ThreadPoolExecutor
+
+    from assistant import status
     from assistant.openjarvis_bridge import ask
 
     print("Thinking...")
 
-    speak(ask(command))
+    # Start the AI right away, and say a short phrase while it works.
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(ask, command)
+    pool.shutdown(wait=False)
+
+    if config.THINKING_PHRASES:
+        speak(random.choice(config.THINKING_PHRASES))
+
+    status.set_mode("thinking")
+
+    answer = future.result()
+
+    speak(answer)
 
     return True
 
@@ -303,12 +320,11 @@ def process(command):
     # EXIT
     # --------------------------------------
 
-    if (
-        command == "stop"
-        or command == "exit"
-        or command == "quit"
-        or command == "goodbye"
-    ):
+    # Ignore filler words: "ok jarvis exit" -> "exit"
+    core = re.sub(r"\b(ok|okay|hey|jarvis|please|now)\b", "", command)
+    core = re.sub(r"\s+", " ", core).strip(" ,.!")
+
+    if core in ("stop", "exit", "quit", "goodbye", "bye", "shut down", "shutdown"):
 
         return exit_jarvis()
 
