@@ -1,0 +1,19 @@
+# OpenJarvis configuration for this JARVIS project.
+# Loaded via OPENJARVIS_HOME (set in assistant/openjarvis_bridge.py),
+# so all OpenJarvis data stays inside this JARVIS folder.
+
+[engine]
+# "ollama" = local model on your RTX 4050 (install Ollama first)
+default = "ollama"
+
+[engine.ollama]
+host = "http://localhost:11434"
+
+[intelligence]
+default_model = "qwen3:4b-instruct"
+temperature = 0.5
+max_tokens = 400          # spoken answers should be short
+
+[analytics]
+# OpenJarvis sends anonymous usage events to its developers by default.
+enabled = false

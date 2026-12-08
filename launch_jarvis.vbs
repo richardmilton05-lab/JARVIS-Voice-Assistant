@@ -1,5 +1,16 @@
+' Launch JARVIS hidden (no console window).
+' Uses the folder this script lives in, so the project can be moved freely.
+Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
 
-shell.CurrentDirectory = "C:\Jarvis"
+root = fso.GetParentFolderName(WScript.ScriptFullName)
+shell.CurrentDirectory = root
 
-shell.Run """C:\Espressif\tools\python\python.exe"" ""C:\Jarvis\main.py""", 0, False
+venvPython = root & "\.venv\Scripts\pythonw.exe"
+If fso.FileExists(venvPython) Then
+    py = venvPython
+Else
+    py = "C:\Espressif\tools\python\python.exe"
+End If
+
+shell.Run """" & py & """ """ & root & "\main.py""", 0, False

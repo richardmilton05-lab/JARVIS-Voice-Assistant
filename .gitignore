@@ -15,3 +15,7 @@ speech_test.py
 test_mic.py
 test_speech.py
 voices.py
+
+# OpenJarvis local data (keep only the config)
+openjarvis_home/*
+!openjarvis_home/config.toml
