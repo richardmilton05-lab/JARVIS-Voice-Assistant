@@ -99,11 +99,12 @@ def open_application(command):
 
         speak(f"Opening {target}.")
 
-    else:
+        return True
 
-        speak(f"Sorry, I couldn't find {target}.")
+    # Not a known app (e.g. "open chrome and search for ESP32"):
+    # let the OpenJarvis agent work out what to do.
 
-    return True
+    return ask_openjarvis(command)
 
 
 # ==========================================

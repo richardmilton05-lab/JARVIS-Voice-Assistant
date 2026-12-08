@@ -34,7 +34,7 @@ def listen():
             audio = recognizer.listen(
                 source,
                 timeout=5,
-                phrase_time_limit=8
+                phrase_time_limit=15
             )
 
         except sr.WaitTimeoutError:
